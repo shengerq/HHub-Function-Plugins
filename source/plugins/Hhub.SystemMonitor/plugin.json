@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "protocol": "hhub.plugin/1",
+  "id": "hhub.system-monitor",
+  "name": "系统监测",
+  "version": "0.1.6",
+  "kind": "function",
+  "entryPoint": "Hhub.SystemMonitor.dll",
+  "permissions": [
+    "system.read",
+    "hardware.sensors.elevated.read"
+  ],
+  "provides": [
+    {
+      "contract": "home.monitor",
+      "version": "1.0",
+      "capabilityIds": [
+        "cpu.name", "cpu.load", "cpu.cores", "cpu.threads", "cpu.clock", "cpu.power", "cpu.temperature",
+        "gpu.name", "gpu.load", "gpu.clock", "gpu.power", "gpu.temperature", "gpu.memory.temperature", "gpu.memory.used", "gpu.memory.total",
+        "memory.model", "memory.manufacturer", "memory.load", "memory.used", "memory.total", "memory.clock", "memory.temperature",
+        "network.download", "network.upload",
+        "storage.disks", "storage.volumes"
+      ]
+    }
+  ],
+  "capabilities": [
+    { "id": "cpu.name", "name": "CPU 型号", "value": {"type": "string", "maxLength": 256} },
+    { "id": "cpu.load", "name": "CPU 利用率 (%)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "cpu.cores", "name": "CPU 核心数", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "cpu.threads", "name": "CPU 线程数", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "cpu.clock", "name": "CPU 频率 (MHz)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "cpu.power", "name": "CPU 功耗 (W)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "cpu.temperature", "name": "CPU 温度 (°C)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.name", "name": "GPU 型号", "value": {"type": "string", "maxLength": 256} },
+    { "id": "gpu.load", "name": "GPU 利用率 (%)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.clock", "name": "GPU 核心频率 (MHz)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.power", "name": "GPU 功耗 (W)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.temperature", "name": "GPU 核心温度 (°C)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.memory.temperature", "name": "显存温度 (°C)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.memory.used", "name": "已用显存 (GiB)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "gpu.memory.total", "name": "总显存 (GiB)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "memory.model", "name": "内存型号", "value": {"type": "string", "maxLength": 1024} },
+    { "id": "memory.manufacturer", "name": "内存厂商", "value": {"type": "string", "maxLength": 256} },
+    { "id": "memory.load", "name": "内存利用率 (%)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "memory.used", "name": "已用内存 (GiB)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "memory.total", "name": "总内存 (GiB)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "memory.clock", "name": "内存传输速率 (MT/s)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "memory.temperature", "name": "内存温度 (°C)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "network.download", "name": "下载速率 (Mbps)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    { "id": "network.upload", "name": "上传速率 (Mbps)", "value": {"type": "array", "maxItems": 1, "items": {"type": "number"}} },
+    {
+      "id": "storage.disks",
+      "name": "物理磁盘",
+      "value": {
+        "type": "array",
+        "maxItems": 32,
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "total": {
+              "type": "number"
+            },
+            "temperature": {
+              "type": "array",
+              "maxItems": 1,
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "storage.volumes",
+      "name": "逻辑卷",
+      "value": {
+        "type": "array",
+        "maxItems": 32,
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "used": {
+              "type": "number"
+            },
+            "total": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    { "id": "cpu.clock.source", "name": "CPU 频率来源", "value": {"type": "string", "maxLength": 32} },
+    { "id": "monitor.sensor.authorization", "name": "硬件传感器授权状态", "value": {"type": "string", "maxLength": 32} },
+    { "id": "monitor.sensor.driver.download-url", "name": "下载 PawnIO 驱动", "value": {"type": "string", "maxLength": 128} },
+    { "id": "monitor.sensor.authorization.request", "name": "申请硬件传感器授权", "writable": true, "value": {"type": "boolean"} }
+  ]
+}

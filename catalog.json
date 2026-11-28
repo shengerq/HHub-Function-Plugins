@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "hhub.system-monitor",
+      "name": "系统监测",
+      "version": "0.1.6",
+      "description": "在首页和系统详情显示 CPU、GPU、内存、网络和磁盘读数。",
+      "platform": "windows-x64",
+      "protocol": "hhub.plugin/1",
+      "downloadUrl": "https://github.com/shengerq/HHub-Function-Plugins/releases/download/v2026.11.28/hhub.system-monitor-0.1.6-net11-win-x64.hhub",
+      "releaseUrl": "https://github.com/shengerq/HHub-Function-Plugins/releases/tag/v2026.11.28",
+      "bytes": 2201249,
+      "sha256": "f1dcb6734fb12282b932cad9d94da01e7491fe4bf21afea86cc07492ee3d9f4f",
+      "signerSha256": "380204B21F97FD8D98A5B2B4C3B433B2CEEE0CDC786E56381B0AF0B663122B7F",
+      "author": "HHub",
+      "minimumHostVersion": "0.7.4",
+      "channel": "stable"
+    },
+    {
+      "id": "hhub.device-discovery",
+      "name": "外设发现",
+      "version": "0.1.4",
+      "description": "识别物理外设和播放端点，过滤 FX Sound 虚拟音频节点。",
+      "platform": "windows-x64",
+      "protocol": "hhub.plugin/1",
+      "downloadUrl": "https://github.com/shengerq/HHub-Function-Plugins/releases/download/v2026.11.28/hhub.device-discovery-0.1.4-net11-win-x64.hhub",
+      "releaseUrl": "https://github.com/shengerq/HHub-Function-Plugins/releases/tag/v2026.11.28",
+      "bytes": 81123,
+      "sha256": "c6b7421856e01873d2b1ccb778101ef85a04e9671eeed1ec65cae7e165b85947",
+      "signerSha256": "380204B21F97FD8D98A5B2B4C3B433B2CEEE0CDC786E56381B0AF0B663122B7F",
+      "author": "HHub",
+      "minimumHostVersion": "0.7.4",
+      "channel": "stable"
+    },
+    {
+      "id": "hhub.windows-settings",
+      "name": "Windows 设置",
+      "version": "1.0.6",
+      "description": "集中查看和调整 Windows 输入、显示与电源设置。",
+      "platform": "windows-x64",
+      "protocol": "hhub.plugin/1",
+      "downloadUrl": "https://github.com/shengerq/HHub-Function-Plugins/releases/download/v2026.11.28/hhub.windows-settings-1.0.6-net11-win-x64.hhub",
+      "releaseUrl": "https://github.com/shengerq/HHub-Function-Plugins/releases/tag/v2026.11.28",
+      "bytes": 320435,
+      "sha256": "e98274b3718b5df12ed13785d19d0694d83eae9a991d42d6a88297c82569cfb1",
+      "signerSha256": "380204B21F97FD8D98A5B2B4C3B433B2CEEE0CDC786E56381B0AF0B663122B7F",
+      "author": "HHub",
+      "minimumHostVersion": "0.7.4",
+      "channel": "stable"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <Version>1.0.6</Version>
+    <NativePluginUi>true</NativePluginUi>
+    <SettingsSource>../FX Sound/source/plugins/Hhub.WindowsSettings</SettingsSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Hhub.PluginSdk" Version="[1.0.0-preview.1]" />
+    <PackageReference Include="System.Management" Version="10.0.2" />
+    <Compile Include="$(SettingsSource)/*.cs" Exclude="$(SettingsSource)/Program.cs" />
+    <Compile Remove="Ui/**/*.cs" />
+    <None Update="plugin.json;device-page.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

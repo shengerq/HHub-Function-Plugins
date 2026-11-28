@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "protocol": "hhub.plugin/1",
+  "id": "hhub.device-discovery",
+  "name": "外设发现",
+  "version": "0.1.4",
+  "kind": "function",
+  "entryPoint": "Hhub.DeviceDiscovery.dll",
+  "permissions": [
+    "devices.read"
+  ],
+  "provides": [
+    {
+      "contract": "devices.discovery",
+      "version": "1.0",
+      "capabilityIds": ["devices.connected"]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "devices.connected",
+      "name": "已连接外设",
+      "value": {
+        "type": "array",
+        "maxItems": 128,
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 24
+            },
+            "connection": {
+              "type": "string",
+              "maxLength": 24
+            }
+          }
+        }
+      }
+    }
+  ]
+}

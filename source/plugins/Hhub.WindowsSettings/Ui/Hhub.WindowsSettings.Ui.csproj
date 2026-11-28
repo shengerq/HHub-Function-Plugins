@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
+    <WindowsPackageType>None</WindowsPackageType>
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>none</DebugType>
+    <SettingsSource>../../FX Sound/source/plugins/Hhub.WindowsSettings</SettingsSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../../HHub/src/Hhub.PluginUi/Hhub.PluginUi.csproj" />
+    <Compile Include="$(SettingsSource)/Ui/*.cs" Exclude="$(SettingsSource)/Ui/WindowsSettingsPage.cs;$(SettingsSource)/Ui/WindowsSettingsPage.Gaming.cs" />
+    <Compile Include="$(SettingsSource)/GamingModels.cs" />
+  </ItemGroup>
+</Project>

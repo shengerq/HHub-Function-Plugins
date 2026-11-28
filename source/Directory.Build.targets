@@ -1,0 +1,31 @@
+<Project>
+  <PropertyGroup Condition="'$(NativePluginUi)' == 'true'">
+    <NativePluginUiProject>$(MSBuildProjectDirectory)/Ui/$(MSBuildProjectName).Ui.csproj</NativePluginUiProject>
+    <NativePluginUiBuildProperties>Configuration=$(Configuration);Platform=x64</NativePluginUiBuildProperties>
+    <NativePluginUiExcludedProperties>TargetFramework;Platform;PlatformTarget;RuntimeIdentifier;SelfContained;OutputPath;PublishDir</NativePluginUiExcludedProperties>
+  </PropertyGroup>
+
+  <Target Name="BuildNativePluginUi" AfterTargets="Build" Condition="'$(NativePluginUi)' == 'true'">
+    <MSBuild Projects="$(NativePluginUiProject)" Targets="Restore"
+             Properties="$(NativePluginUiBuildProperties)" RemoveProperties="$(NativePluginUiExcludedProperties)" />
+    <MSBuild Projects="$(NativePluginUiProject)" Targets="Build"
+             Properties="$(NativePluginUiBuildProperties)" RemoveProperties="$(NativePluginUiExcludedProperties)">
+      <Output TaskParameter="TargetOutputs" ItemName="NativePluginUiAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="@(NativePluginUiAssembly);$(MSBuildProjectDirectory)/Ui/presentation.json"
+          DestinationFolder="$(TargetDir)ui" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="IncludeNativePluginUiInPublish" AfterTargets="ComputeFilesToPublish" Condition="'$(NativePluginUi)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)ui/$(MSBuildProjectName).Ui.dll">
+        <RelativePath>ui/$(MSBuildProjectName).Ui.dll</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(TargetDir)ui/presentation.json">
+        <RelativePath>ui/presentation.json</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

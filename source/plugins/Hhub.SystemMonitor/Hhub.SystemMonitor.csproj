@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>true</UseAppHost>
+    <Version>0.1.6</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Hhub.PluginSdk" Version="[1.0.0-preview.1]" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
+    <PackageReference Include="System.Management" Version="[10.0.2]" />
+    <Compile Include="../../legacy/plugins/Hhub.SystemMonitor/StorageDeviceTemperature.cs" Link="StorageDeviceTemperature.cs" />
+    <None Include="../../legacy/plugins/Hhub.SystemMonitor/licenses/*.txt" Link="licenses/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

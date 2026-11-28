@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 2,
+  "protocol": "hhub.plugin/1",
+  "id": "hhub.windows-settings",
+  "name": "Windows 设置",
+  "version": "1.0.6",
+  "kind": "function",
+  "entryPoint": "Hhub.WindowsSettings.dll",
+  "permissions": [
+    "system.read",
+    "settings.write",
+    "system.admin.request",
+    "ui.native"
+  ],
+  "navigation": {
+    "title": "Windows 设置",
+    "glyph": ""
+  },
+  "capabilities": [
+    {
+      "id": "input.mouse-acceleration",
+      "name": "鼠标加速度",
+      "value": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "boolean"
+        }
+      },
+      "writable": true
+    },
+    {
+      "id": "input.sticky-keys-shortcut",
+      "name": "粘滞键快捷键",
+      "value": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "boolean"
+        }
+      },
+      "writable": true
+    },
+    {
+      "id": "input.filter-keys-shortcut",
+      "name": "筛选键快捷键",
+      "value": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "boolean"
+        }
+      },
+      "writable": true
+    },
+    {
+      "id": "settings.snapshot",
+      "name": "Windows 设置状态",
+      "value": {
+        "type": "array",
+        "maxItems": 48,
+        "items": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    {
+      "id": "settings.action-error",
+      "name": "操作结果",
+      "value": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    {
+      "id": "settings.action",
+      "name": "更改 Windows 设置",
+      "value": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "action": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      },
+      "writable": true
+    }
+  ]
+}

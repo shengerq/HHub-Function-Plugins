@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "hhub.windows-settings",
+  "name": "Windows设置",
+  "version": "0.4.2",
+  "author": "Hhub",
+  "description": "刷新率、HDR、动态刷新率、GPU 调度、电源计划、游戏模式与输入设置",
+  "category": "utility",
+  "navigation": { "pathData": "M0,0 H9 V9 H0 Z M11,0 H20 V9 H11 Z M0,11 H9 V20 H0 Z M11,11 H20 V20 H11 Z" },
+  "entryPoint": "Hhub.WindowsSettings.dll",
+  "transport": "stdio-v1",
+  "supportsCommandResults": true,
+  "shutdownTimeoutSeconds": 15,
+  "snapshotMaxAgeSeconds": 20,
+  "uiAssembly": "ui/Hhub.WindowsSettings.Ui.dll",
+  "uiApiVersion": 1,
+  "requiredCapabilities": ["navigation.path.v1", "runtime.dotnet10.shared.v1", "page.module.v1", "transport.stdio.v1"],
+  "permissions": ["system.read", "settings.write", "system.admin.request"],
+  "commands": [
+    {"id":"authorize","name":"给予管理员授权","resource":"windows.settings.authorize"},
+    {"id":"setGaming","name":"调整游戏设置","resource":"windows.gaming.set","parameters":[{"key":"id","name":"选项","type":"string"},{"key":"value","name":"值","type":"string"}]},
+    {"id":"confirmDisplay","name":"确认显示更改","resource":"windows.display.confirm","parameters":[{"key":"id","name":"显示选项","type":"string"},{"key":"keep","name":"保留更改","type":"boolean"}]},
+    {"id":"set","name":"设置选项","resource":"windows.settings.set","parameters":[{"key":"id","name":"选项","type":"string"},{"key":"enabled","name":"开关","type":"boolean"}]},
+    {"id":"refresh","name":"刷新状态","resource":"windows.settings.refresh"},
+    {"id":"restoreAll","name":"恢复旧版备份","resource":"windows.settings.restore"},
+    {"id":"mouse.disable","name":"关闭鼠标加速度","resource":"windows.mouse.acceleration"},
+    {"id":"mouse.restore","name":"恢复原鼠标加速度","resource":"windows.mouse.acceleration.restore"},
+    {"id":"sticky.disable","name":"关闭连按 Shift 快捷键","resource":"windows.sticky.shortcut"},
+    {"id":"sticky.restore","name":"恢复原连按 Shift 快捷键","resource":"windows.sticky.shortcut.restore"},
+    {"id":"filter.disable","name":"关闭长按右 Shift 快捷键","resource":"windows.filter.shortcut"},
+    {"id":"filter.restore","name":"恢复原长按右 Shift 快捷键","resource":"windows.filter.shortcut.restore"}
+  ],
+  "page": {
+    "title": "Windows设置",
+    "layout": "declarative",
+    "showManagementActions": false,
+    "showSettingsShortcut": false,
+    "headerPlacement": "right",
+    "elements": [{"type":"section","label":"Windows设置"}]
+  }
+}
+
