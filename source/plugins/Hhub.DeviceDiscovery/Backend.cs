@@ -12,6 +12,8 @@ internal sealed class Backend : IPluginBackend
     private static readonly Guid DeviceProperties = new("A45C254E-DF1C-4EFD-8020-67D146A850E0");
     private static readonly PropertyKey Product = new(new("540B947E-8B40-45BC-A8A2-6A0B894CBDA2"), 4);
     private long _captured;
+    private long _checked;
+    private string[] _present = [];
     private JsonElement _inventory;
 
     public bool BackgroundActivity => false;
@@ -21,18 +23,27 @@ internal sealed class Backend : IPluginBackend
 
     public Task<Dictionary<string, JsonElement>> ReadAsync(string targetId)
     {
-        if (_inventory.ValueKind == JsonValueKind.Undefined || Stopwatch.GetElapsedTime(_captured) >= TimeSpan.FromSeconds(1))
+        if (_inventory.ValueKind == JsonValueKind.Undefined || Stopwatch.GetElapsedTime(_checked) >= TimeSpan.FromSeconds(1))
         {
-            _inventory = JsonSerializer.SerializeToElement(Group(Capture()), PluginApi.Json);
-            _captured = Stopwatch.GetTimestamp();
+            var present = PresentIds();
+            Array.Sort(present, StringComparer.OrdinalIgnoreCase);
+            if (_inventory.ValueKind == JsonValueKind.Undefined ||
+                !_present.SequenceEqual(present, StringComparer.OrdinalIgnoreCase) ||
+                Stopwatch.GetElapsedTime(_captured) >= TimeSpan.FromSeconds(10))
+            {
+                _inventory = JsonSerializer.SerializeToElement(Group(Capture(present)), PluginApi.Json);
+                _present = present;
+                _captured = Stopwatch.GetTimestamp();
+            }
+            _checked = Stopwatch.GetTimestamp();
         }
         return Task.FromResult(new Dictionary<string, JsonElement> { ["devices.connected"] = _inventory });
     }
 
-    private static List<Node> Capture()
+    private static List<Node> Capture(string[] present)
     {
         var instances = new Dictionary<uint, string>();
-        foreach (string id in PresentIds())
+        foreach (string id in present)
             if (Locate(out uint device, id, 0) == 0) instances.TryAdd(device, id);
         var nodes = new List<Node>(instances.Count);
         byte[] buffer = new byte[8192];

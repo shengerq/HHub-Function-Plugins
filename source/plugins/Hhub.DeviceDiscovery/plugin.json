@@ -3,7 +3,7 @@
   "protocol": "hhub.plugin/1",
   "id": "hhub.device-discovery",
   "name": "外设发现",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "kind": "function",
   "entryPoint": "Hhub.DeviceDiscovery.dll",
   "permissions": [

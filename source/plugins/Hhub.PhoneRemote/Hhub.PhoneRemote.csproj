@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <Version>1.0.8</Version>
+    <DotnetDirectory>$([System.IO.Path]::GetDirectoryName('$(DOTNET_HOST_PATH)'))</DotnetDirectory>
+    <AspNetDirectory>$(DotnetDirectory)/shared/Microsoft.AspNetCore.App/11.0.0</AspNetDirectory>
+    <WindowsDesktopDirectory>$(DotnetDirectory)/shared/Microsoft.WindowsDesktop.App/11.0.0</WindowsDesktopDirectory>
+    <RemoteSource>../FX Sound/source/plugins/Hhub.PhoneRemote</RemoteSource>
+    <NativePluginUi>true</NativePluginUi>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Hhub.PluginSdk" Version="[1.0.0-preview.1]" />
+    <PackageReference Include="QRCoder" Version="1.8.1" />
+    <Compile Include="$(RemoteSource)/*.cs" Exclude="$(RemoteSource)/Program.cs;$(RemoteSource)/HostBridge.cs" />
+    <Compile Remove="Ui/**/*.cs" />
+    <Reference Include="$(AspNetDirectory)/*.dll" Private="true" />
+    <Reference Include="$(WindowsDesktopDirectory)/System.Security.Cryptography.ProtectedData.dll" Private="true" />
+    <None Include="$(RemoteSource)/web/**/*" Exclude="$(RemoteSource)/web/app.js;$(RemoteSource)/web/index.html" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(RemoteSource)/licenses/**/*" Link="licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(RemoteSource)/LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="plugin.json;device-page.json;web/app.js;web/index.html;web/device.css" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

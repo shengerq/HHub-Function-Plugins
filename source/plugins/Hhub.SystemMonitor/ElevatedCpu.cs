@@ -33,6 +33,7 @@ internal sealed class ElevatedCpu
     internal string Status => Volatile.Read(ref _status);
 
     internal void ReportDriverMissing() => Volatile.Write(ref _status, "driver-missing");
+    internal void ReportAuthorizationRequired() => Interlocked.CompareExchange(ref _status, "required", "not-required");
 
     internal void Start(CancellationToken stop)
     {
@@ -53,12 +54,18 @@ internal sealed class ElevatedCpu
             stop.ThrowIfCancellationRequested();
             using var pipe = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            string executable = Path.Combine(Path.GetDirectoryName(typeof(ElevatedCpu).Assembly.Location)!, "Hhub.SystemMonitor.exe");
+            string assembly = typeof(ElevatedCpu).Assembly.Location;
+            string directory = Path.GetDirectoryName(assembly)!;
+            string? owner = Environment.ProcessPath;
+            bool bundledRuntime = owner is not null
+                && string.Equals(Path.GetFileName(owner), "Hhub.exe", StringComparison.OrdinalIgnoreCase);
+            string executable = bundledRuntime ? owner! : Path.Combine(directory, "Hhub.SystemMonitor.exe");
             var start = new ProcessStartInfo(executable)
             {
                 UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden,
-                WorkingDirectory = Path.GetDirectoryName(executable)!
+                WorkingDirectory = directory
             };
+            if (bundledRuntime) start.ArgumentList.Add(assembly);
             start.ArgumentList.Add("--sensor-worker");
             start.ArgumentList.Add(name);
             start.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));

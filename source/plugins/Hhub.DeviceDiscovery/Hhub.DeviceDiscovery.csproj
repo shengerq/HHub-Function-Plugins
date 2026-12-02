@@ -3,7 +3,7 @@
     <TargetFramework>net11.0-windows</TargetFramework>
     <OutputType>Exe</OutputType>
     <UseAppHost>true</UseAppHost>
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Hhub.PluginSdk" Version="[1.0.0-preview.1]" />

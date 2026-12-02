@@ -38,7 +38,7 @@ internal sealed record PhysicalDisk(uint Number, string Name, ulong Capacity)
                     string? label = (item["Model"] as string)?.Trim();
                     if (string.IsNullOrEmpty(label) && alternateName is not null)
                         label = (item[alternateName] as string)?.Trim();
-                    disks.Add(new(number, string.IsNullOrEmpty(label) ? $"Disk {number}" : label, capacity));
+                    disks.Add(new(number, string.IsNullOrEmpty(label) ? $"Disk {number}" : Backend.LimitName(label), capacity));
                 }
             }
             return disks.OrderBy(disk => disk.Number).Take(32).ToArray();

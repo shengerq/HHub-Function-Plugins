@@ -3,7 +3,7 @@
   "protocol": "hhub.plugin/1",
   "id": "hhub.system-monitor",
   "name": "系统监测",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "kind": "function",
   "entryPoint": "Hhub.SystemMonitor.dll",
   "permissions": [

@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 2,
+  "protocol": "hhub.plugin/1",
+  "id": "hhub.phone-remote",
+  "name": "手机远控",
+  "version": "1.0.8",
+  "kind": "function",
+  "entryPoint": "Hhub.PhoneRemote.dll",
+  "permissions": [
+    "network.listen.local",
+    "host.remote.access.v1",
+    "ui.native"
+  ],
+  "navigation": {
+    "title": "手机远控",
+    "glyph": ""
+  },
+  "capabilities": [
+    {
+      "id": "remote.running",
+      "name": "手机远控开关",
+      "value": {
+        "type": "boolean"
+      },
+      "writable": true
+    },
+    {
+      "id": "remote.address",
+      "name": "访问地址",
+      "value": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    {
+      "id": "remote.trust-file",
+      "name": "手机信任证书",
+      "value": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    {
+      "id": "remote.qr",
+      "name": "二维码",
+      "value": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    {
+      "id": "remote.pending",
+      "name": "等待授权",
+      "value": {
+        "type": "boolean"
+      }
+    },
+    {
+      "id": "remote.approved",
+      "name": "已授权",
+      "value": {
+        "type": "boolean"
+      }
+    },
+    {
+      "id": "remote.connected",
+      "name": "已连接",
+      "value": {
+        "type": "boolean"
+      }
+    },
+    {
+      "id": "remote.settings",
+      "name": "连接参数",
+      "value": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "maxLength": 253
+          },
+          "bind": {
+            "type": "string",
+            "maxLength": 15
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "certificate": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "writable": true
+    },
+    {
+      "id": "remote.error",
+      "name": "错误",
+      "value": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    {
+      "id": "remote.approve",
+      "name": "允许配对",
+      "value": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "writable": true
+    },
+    {
+      "id": "remote.renew",
+      "name": "生成二维码",
+      "value": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "writable": true
+    },
+    {
+      "id": "remote.revoke",
+      "name": "断开手机",
+      "value": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "writable": true
+    }
+  ]
+}

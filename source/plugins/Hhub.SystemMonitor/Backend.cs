@@ -11,13 +11,21 @@ using Microsoft.Win32;
 internal sealed class Backend : IPluginBackend
 {
     private const double GiB = 1073741824;
+    private static readonly Guid DisplayInterface = new("5b45201d-f2f2-4f3b-85bb-30ff1f953599");
+    private static readonly Guid DiskInterface = new("53f56307-b6bf-11d0-94f2-00a0c91efb8b");
     private readonly CancellationTokenSource _closing = new();
     private readonly ElevatedCpu _elevated = new();
     private readonly string _cpuName = ReadCpuName();
-    private readonly Task<int?> _cpuCores = Task.Run(ReadCoreCount);
+    private readonly int? _cpuCores = ReadCoreCount();
     private readonly uint _cpuThreads = GetActiveProcessorCount(0xffff);
     private Task? _sensorWorker;
-    private Task<MemoryModules.Identity>? _memoryModules;
+    private readonly HardwareInventoryCache _inventory;
+    private readonly Task _initializeInventory;
+    private string? _firmwareFingerprint;
+    private string? _displayFingerprint;
+    private HardwareInventoryCache.Graphics? _graphics;
+    private sealed record MemoryInventory(MemoryModules.Identity? Identity, double? Clock);
+    private MemoryInventory? _memoryInventory;
     private bool _authorizationRequested;
     private Task? _diskWorker;
     private Task? _networkWorker;
@@ -30,23 +38,66 @@ internal sealed class Backend : IPluginBackend
     private (ulong Kernel, ulong User, ulong Idle)? _previousCpu;
     private ProcessorPowerInfo[]? _processorPower;
 
+    internal Backend(string? dataDirectory = null)
+    {
+        _inventory = new(dataDirectory);
+        _initializeInventory = Task.Run(InitializeInventory, _closing.Token);
+    }
+
+    private void InitializeInventory()
+    {
+        _firmwareFingerprint = HardwareInventoryCache.ReadFirmwareFingerprint();
+        _displayFingerprint = HardwareInventoryCache.ReadDeviceFingerprint(DisplayInterface);
+        var cached = _inventory.Read();
+        if (_firmwareFingerprint is not null && cached.Memory is { Manufacturer: not null, Model: not null } memory
+            && memory.Fingerprint == _firmwareFingerprint)
+        {
+            Volatile.Write(ref _memoryInventory, new(new(memory.Manufacturer, memory.Model), memory.Clock));
+        }
+        if (_memoryInventory is not { Identity: { Manufacturer.Length: > 0, Model.Length: > 0 }, Clock: > 0 })
+        {
+            var (identity, clock) = MemoryModules.ReadFirmware();
+            StoreMemory(identity, clock);
+        }
+        if (_displayFingerprint is not null && cached.Graphics is { Name.Length: > 0, MemoryTotal: >= 0 } graphics
+            && graphics.Fingerprint == _displayFingerprint)
+            Volatile.Write(ref _graphics, graphics with { Name = LimitName(graphics.Name) });
+        else
+            RefreshGraphics();
+    }
+
     public bool BackgroundActivity => false;
 
     public Task<PluginTarget[]> DiscoverAsync()
     {
         if (_previousCpu is null && GetSystemTimes(out ulong idle, out ulong kernel, out ulong user))
             _previousCpu = (kernel, user, idle);
-        _networkWorker ??= Task.Run(SampleNetworkAsync);
         return Task.FromResult<PluginTarget[]>([new("local.host", "此电脑", "function", "local", true)]);
     }
 
-    public Task<Dictionary<string, JsonElement>> ReadAsync(string targetId)
+    public async Task<Dictionary<string, JsonElement>> ReadAsync(string targetId)
     {
-        _sensorWorker ??= Task.Run(SampleSensorsAsync);
-        _diskWorker ??= Task.Run(SampleDisksAsync);
-        _memoryModules ??= Task.Run(MemoryModules.Read);
-        var modules = _memoryModules.IsCompletedSuccessfully ? _memoryModules.Result : default;
+        if (_sensorWorker is null)
+        {
+            _sensorWorker = Task.Run(SampleSensorsAsync, _closing.Token);
+            _diskWorker = Task.Run(SampleDisksAsync, _closing.Token);
+            _networkWorker = Task.Run(SampleNetworkAsync, _closing.Token);
+            _memoryWorker = StartAfterInventoryAsync(() =>
+            {
+                if (Volatile.Read(ref _memoryInventory)?.Identity is not { Manufacturer.Length: > 0, Model.Length: > 0 })
+                    StoreMemory(MemoryModules.Read(), null);
+                return Task.CompletedTask;
+            });
+            // Most machines can return all fixed fields in their first snapshot.
+            // Slow drivers still get a usable CPU and RAM snapshot within this budget.
+            await Task.WhenAny(_initializeInventory, Task.Delay(90, _closing.Token)).ConfigureAwait(false);
+        }
+        var inventory = Volatile.Read(ref _memoryInventory);
+        var modules = inventory?.Identity ?? default;
+        var graphics = Volatile.Read(ref _graphics);
         var hardware = Volatile.Read(ref _latest);
+        var gpu = hardware.Gpu;
+        if (graphics is not null && gpu is not null && !SameAdapter(graphics.Name, gpu.Name)) gpu = null;
         var privileged = _elevated.Latest;
         double? sensorClock = privileged?.Clock ?? hardware.Cpu?.Clock;
         double? clock = sensorClock ?? ReadWindowsClock();
@@ -56,11 +107,11 @@ internal sealed class Backend : IPluginBackend
         bool hasMemory = GlobalMemoryStatusEx(ref memory);
         var network = Volatile.Read(ref _network);
 
-        return Task.FromResult(new Dictionary<string, JsonElement>
+        return new Dictionary<string, JsonElement>
         {
             ["cpu.name"] = JsonSerializer.SerializeToElement(_cpuName),
             ["cpu.load"] = Numeric(ReadCpu()),
-            ["cpu.cores"] = Numeric(_cpuCores.IsCompletedSuccessfully ? _cpuCores.Result : null),
+            ["cpu.cores"] = Numeric(_cpuCores),
             ["cpu.threads"] = Numeric(_cpuThreads > 0 ? _cpuThreads : null),
             ["cpu.temperature"] = Numeric(privileged?.Temperature ?? hardware.Cpu?.Temperature),
             ["cpu.clock"] = Numeric(clock),
@@ -69,27 +120,73 @@ internal sealed class Backend : IPluginBackend
             ["monitor.sensor.authorization"] = JsonSerializer.SerializeToElement(_elevated.Status),
             ["monitor.sensor.driver.download-url"] = JsonSerializer.SerializeToElement("https://pawnio.eu/"),
             ["monitor.sensor.authorization.request"] = JsonSerializer.SerializeToElement(_authorizationRequested),
-            ["gpu.name"] = JsonSerializer.SerializeToElement(hardware.Gpu?.Name ?? ""),
-            ["gpu.load"] = Numeric(hardware.Gpu?.Load),
-            ["gpu.clock"] = Numeric(hardware.Gpu?.Clock),
-            ["gpu.power"] = Numeric(hardware.Gpu?.Power),
-            ["gpu.temperature"] = Numeric(hardware.Gpu?.Temperature),
-            ["gpu.memory.temperature"] = Numeric(hardware.Gpu?.MemoryTemperature),
-            ["gpu.memory.used"] = Numeric(hardware.Gpu?.MemoryUsed),
-            ["gpu.memory.total"] = Numeric(hardware.Gpu?.MemoryTotal),
+            ["gpu.name"] = JsonSerializer.SerializeToElement(graphics?.Name ?? gpu?.Name ?? ""),
+            ["gpu.load"] = Numeric(gpu?.Load),
+            ["gpu.clock"] = Numeric(gpu?.Clock),
+            ["gpu.power"] = Numeric(gpu?.Power),
+            ["gpu.temperature"] = Numeric(gpu?.Temperature),
+            ["gpu.memory.temperature"] = Numeric(gpu?.MemoryTemperature),
+            ["gpu.memory.used"] = Numeric(gpu?.MemoryUsed),
+            ["gpu.memory.total"] = Numeric(graphics?.MemoryTotal ?? gpu?.MemoryTotal),
             ["memory.manufacturer"] = JsonSerializer.SerializeToElement(modules.Manufacturer ?? ""),
             ["memory.model"] = JsonSerializer.SerializeToElement(modules.Model ?? ""),
             ["memory.load"] = Numeric(hasMemory && memory.TotalPhysical > 0
                 ? 100.0 * (memory.TotalPhysical - memory.AvailablePhysical) / memory.TotalPhysical : null),
             ["memory.used"] = Numeric(hasMemory ? (memory.TotalPhysical - memory.AvailablePhysical) / GiB : null),
             ["memory.total"] = Numeric(hasMemory ? memory.TotalPhysical / GiB : null),
-            ["memory.clock"] = Numeric(hardware.MemoryClock),
+            ["memory.clock"] = Numeric(inventory?.Clock),
             ["memory.temperature"] = Numeric(privileged?.MemoryTemperature ?? hardware.MemoryTemperature),
             ["network.download"] = Numeric(network?.Download),
             ["network.upload"] = Numeric(network?.Upload),
             ["storage.volumes"] = JsonSerializer.SerializeToElement(Volatile.Read(ref _volumes), PluginApi.Json),
             ["storage.disks"] = JsonSerializer.SerializeToElement(Volatile.Read(ref _disks), PluginApi.Json)
-        });
+        };
+    }
+
+    private Task? _memoryWorker;
+
+    private async Task StartAfterInventoryAsync(Func<Task> sample)
+    {
+        try
+        {
+            await _initializeInventory.ConfigureAwait(false);
+            _closing.Token.ThrowIfCancellationRequested();
+            await Task.Run(sample, _closing.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested) { }
+    }
+
+    private void StoreMemory(MemoryModules.Identity? identity, double? clock)
+    {
+        var current = Volatile.Read(ref _memoryInventory);
+        if (current?.Identity is { } previous)
+            identity = new(previous.Manufacturer.Length == 0 ? identity?.Manufacturer ?? "" : previous.Manufacturer,
+                previous.Model.Length == 0 ? identity?.Model ?? "" : previous.Model);
+        clock ??= current?.Clock;
+        if (identity is null && clock is null) return;
+        Volatile.Write(ref _memoryInventory, new(identity, clock));
+        if (_firmwareFingerprint is { } fingerprint && identity is { } modules)
+            _inventory.Update(cached => cached with
+            {
+                Memory = new(fingerprint, modules.Manufacturer, modules.Model, clock)
+            });
+    }
+
+    private void RefreshGraphics()
+    {
+        try
+        {
+            var adapter = GraphicsInventory.Read();
+            Volatile.Write(ref _graphics, adapter is { } known
+                ? new(_displayFingerprint ?? "", known.Name, known.MemoryTotal) : null);
+            if (_displayFingerprint is { } fingerprint)
+                _inventory.Update(current => current with
+                {
+                    Graphics = adapter is { } value ? new(fingerprint, value.Name, value.MemoryTotal) : null
+                });
+        }
+        catch (Exception error) when (SensorUnavailable(error) || error is COMException or DllNotFoundException)
+        { Console.Error.WriteLine($"Graphics inventory: {error.Message}"); }
     }
 
     private async Task SampleSensorsAsync()
@@ -97,12 +194,13 @@ internal sealed class Backend : IPluginBackend
         int pawnIoError = ElevatedCpu.PawnIoAccessError();
         bool needsAuthorization = pawnIoError == 5 && !ElevatedCpu.IsAdministrator();
         if (pawnIoError is 2 or 3) _elevated.ReportDriverMissing();
-        if (needsAuthorization && !_closing.IsCancellationRequested) _elevated.Start(_closing.Token);
+        if (needsAuthorization) _elevated.ReportAuthorizationRequired();
         var computer = new Computer { IsCpuEnabled = !needsAuthorization, IsGpuEnabled = true };
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         try
         {
             computer.Open();
+            await _initializeInventory.ConfigureAwait(false);
             // LHM enumerates Intel graphics using its Intel CPU group.
             if (needsAuthorization && !computer.Hardware.Any(item => IsGpu(item.HardwareType)))
             {
@@ -111,15 +209,29 @@ internal sealed class Backend : IPluginBackend
                 computer.IsGpuEnabled = true;
             }
 
-            double? memoryClock = computer.SMBios?.MemoryDevices.Where(device => device.Size > 0
-                && device.ConfiguredSpeed is > 0 and < ushort.MaxValue)
-                .Select(device => (double?)device.ConfiguredSpeed).Min();
-            Volatile.Write(ref _latest, ReadSensors(computer, memoryClock, !needsAuthorization));
+            PublishSensors();
             if (pawnIoError == 0 && !_closing.IsCancellationRequested)
                 EnableMemorySensors(computer);
 
+            long topologyCheck = Stopwatch.GetTimestamp();
             while (await timer.WaitForNextTickAsync(_closing.Token).ConfigureAwait(false))
-                Volatile.Write(ref _latest, ReadSensors(computer, memoryClock, !needsAuthorization));
+            {
+                if (Stopwatch.GetElapsedTime(topologyCheck) >= TimeSpan.FromSeconds(10))
+                {
+                    topologyCheck = Stopwatch.GetTimestamp();
+                    var fingerprintNow = HardwareInventoryCache.ReadDeviceFingerprint(DisplayInterface);
+                    if (fingerprintNow is not null && fingerprintNow != _displayFingerprint)
+                    {
+                        _displayFingerprint = fingerprintNow;
+                        Volatile.Write(ref _latest, new SensorSnapshot());
+                        Volatile.Write(ref _graphics, null);
+                        RefreshGraphics();
+                        computer.IsGpuEnabled = false;
+                        computer.IsGpuEnabled = true;
+                    }
+                }
+                PublishSensors();
+            }
         }
         catch (OperationCanceledException) when (_closing.IsCancellationRequested) { }
         catch (Exception error) when (SensorUnavailable(error))
@@ -130,25 +242,39 @@ internal sealed class Backend : IPluginBackend
             catch (Exception error) when (SensorUnavailable(error))
             { Console.Error.WriteLine($"Sensor cleanup: {error.Message}"); }
         }
+
+        void PublishSensors()
+        {
+            var graphics = Volatile.Read(ref _graphics);
+            Volatile.Write(ref _latest, ReadSensors(computer, graphics?.Name, !needsAuthorization));
+        }
     }
 
     internal sealed record CpuSample(double? Temperature = null, double? Clock = null, double? Power = null);
     private sealed record GpuSample(string Name, double? Load, double? Clock, double? Power,
         double? Temperature, double? MemoryTemperature, double? MemoryUsed, double? MemoryTotal);
-    private sealed record SensorSnapshot(CpuSample? Cpu = null, GpuSample? Gpu = null,
-        double? MemoryClock = null, double? MemoryTemperature = null);
+    private sealed record SensorSnapshot(CpuSample? Cpu = null, GpuSample? Gpu = null, double? MemoryTemperature = null);
 
-    private static SensorSnapshot ReadSensors(Computer computer, double? memoryClock, bool readCpu)
+    private static SensorSnapshot ReadSensors(Computer computer, string? primaryGraphics, bool readCpu)
     {
         var hardware = computer.Hardware;
         var cpu = readCpu ? ReadCpuHardware(hardware) : new CpuSample();
         // LHM exposes AMD integrated graphics as GpuAmd. An adapter with dedicated VRAM
         // takes precedence, and the displayed readings always come from one adapter.
-        var gpu = hardware.Where(item => IsGpu(item.HardwareType)).Select(ReadGpu)
+        var gpu = hardware.Where(item => IsGpu(item.HardwareType) && (primaryGraphics is null || SameAdapter(primaryGraphics, item.Name)))
+            .Select(ReadGpu)
             .OrderByDescending(sample => sample.MemoryTotal ?? 0)
             .ThenByDescending(sample => sample.Load.HasValue || sample.Temperature.HasValue)
             .FirstOrDefault();
-        return new(cpu, gpu, memoryClock, ReadMemoryTemperature(hardware));
+        return new(cpu, gpu, ReadMemoryTemperature(hardware));
+    }
+
+    private static bool SameAdapter(string preferred, string observed)
+    {
+        if (string.Equals(preferred, observed.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        static string Normalize(string name) => new(name.Replace("(TM)", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("(R)", "", StringComparison.OrdinalIgnoreCase).Where(char.IsLetterOrDigit).ToArray());
+        return string.Equals(Normalize(preferred), Normalize(observed), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsGpu(HardwareType type) => type is HardwareType.GpuAmd or HardwareType.GpuNvidia or HardwareType.GpuIntel;
@@ -215,7 +341,11 @@ internal sealed class Backend : IPluginBackend
         try
         {
             hardware.Update();
-            return hardware.Sensors;
+            var sensors = hardware.Sensors;
+            // Consumers only read the latest sample.
+            foreach (var sensor in sensors)
+                if (sensor.ValuesTimeWindow != TimeSpan.Zero) sensor.ValuesTimeWindow = TimeSpan.Zero;
+            return sensors;
         }
         catch (Exception error) when (SensorUnavailable(error))
         {
@@ -279,6 +409,13 @@ internal sealed class Backend : IPluginBackend
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         PhysicalDisk[] disks = [];
+        string? lastFingerprint = HardwareInventoryCache.ReadDeviceFingerprint(DiskInterface);
+        if (lastFingerprint is not null && _inventory.Read().Storage is { Disks: { } stored } cache
+            && cache.Fingerprint == lastFingerprint)
+        {
+            disks = stored.Where(disk => disk is { Name: not null, Capacity: > 0 }).Take(32).ToArray();
+            Volatile.Write(ref _disks, disks.Select(disk => new DiskSample(LimitName(disk.Name), disk.Capacity / GiB, [])).ToArray());
+        }
         long inventoryTick = 0;
         try
         {
@@ -292,9 +429,25 @@ internal sealed class Backend : IPluginBackend
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 { System.Diagnostics.Trace.WriteLine(error); }
-                if (inventoryTick == 0 || Stopwatch.GetElapsedTime(inventoryTick) >= TimeSpan.FromSeconds(30))
+                var fingerprint = HardwareInventoryCache.ReadDeviceFingerprint(DiskInterface);
+                bool changed = fingerprint is not null && fingerprint != lastFingerprint;
+                if (changed || inventoryTick == 0 || Stopwatch.GetElapsedTime(inventoryTick) >= TimeSpan.FromSeconds(30))
                 {
-                    disks = PhysicalDisk.Discover(_closing.Token) ?? disks;
+                    if (inventoryTick == 0) await Task.Delay(180, _closing.Token).ConfigureAwait(false);
+                    if (changed)
+                    {
+                        disks = [];
+                        Volatile.Write(ref _disks, []);
+                        lastFingerprint = fingerprint;
+                    }
+                    if (PhysicalDisk.Discover(_closing.Token) is { } detected)
+                    {
+                        disks = detected;
+                        if (fingerprint is not null && fingerprint == HardwareInventoryCache.ReadDeviceFingerprint(DiskInterface))
+                            _inventory.Update(current => current.Storage is { Disks: { } stored } storage
+                                && storage.Fingerprint == fingerprint && stored.SequenceEqual(detected)
+                                ? current : current with { Storage = new(fingerprint, detected) });
+                    }
                     inventoryTick = Stopwatch.GetTimestamp();
                 }
                 Volatile.Write(ref _disks, disks.Select(disk => disk.Sample()).ToArray());
@@ -410,8 +563,10 @@ internal sealed class Backend : IPluginBackend
     public async ValueTask DisposeAsync()
     {
         _closing.Cancel();
-        try { await Task.WhenAll(_sensorWorker ?? Task.CompletedTask, _diskWorker ?? Task.CompletedTask,
-            _networkWorker ?? Task.CompletedTask).ConfigureAwait(false); }
+        try { await Task.WhenAll(_initializeInventory, _sensorWorker ?? Task.CompletedTask,
+            _diskWorker ?? Task.CompletedTask, _networkWorker ?? Task.CompletedTask,
+            _memoryWorker ?? Task.CompletedTask).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested) { }
         finally { _closing.Dispose(); }
     }
 

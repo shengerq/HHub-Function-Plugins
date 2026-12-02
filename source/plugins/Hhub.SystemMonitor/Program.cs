@@ -13,4 +13,5 @@ Console.InputEncoding = new UTF8Encoding(false);
 Console.OutputEncoding = new UTF8Encoding(false);
 string directory = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;
 var definition = PluginApi.Read<PluginDefinition>(File.ReadAllText(Path.Combine(directory, "plugin.json")));
-await PluginApplication.RunAsync(definition, new Backend(), Console.In, Console.Out);
+await PluginApplication.RunAsync(definition, new Backend(Environment.GetEnvironmentVariable("HHUB_PLUGIN_DATA")),
+    Console.In, Console.Out);
